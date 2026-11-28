@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game - Buildora</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page" style="max-width:1200px">
+  <p id="nf" class="err" hidden>We couldn’t find that game. <a href="index.html">Back to games</a></p>
+  <div id="wrap" hidden>
+    <div class="gbar">
+      <a class="sm" href="index.html">← All games</a>
+      <h1 id="gname"></h1>
+      <a class="sm" id="newtab" target="_blank" rel="noopener">Open in new tab</a>
+    </div>
+    <iframe id="frame" class="gframe" title="Game" allow="fullscreen" referrerpolicy="no-referrer"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals"></iframe>
+  </div>
+</div>
+<script type="module">
+import { initHeader, GAMES } from "./app.js";
+initHeader();
+// only games from our own list can be opened, never a link from the address bar
+const g = GAMES.find(x => x.id === new URLSearchParams(location.search).get("g"));
+if (!g || !g.url) {
+  document.getElementById("nf").hidden = false;
+} else {
+  document.getElementById("wrap").hidden = false;
+  document.getElementById("gname").textContent = g.name;
+  document.getElementById("newtab").href = g.url;
+  document.getElementById("frame").src = g.url;
+  document.title = g.name + " - Buildora";
+}
+</script>
+</body>
+</html>
