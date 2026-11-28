@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile - Buildora</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page" style="max-width:760px">
+  <p id="nf" class="err" hidden>We couldn’t find that player.</p>
+  <section class="pcard" id="card" hidden>
+    <div class="pav" id="pav"></div>
+    <div class="pinfo">
+      <h1 id="pname"></h1>
+      <p id="puser"></p>
+      <p id="pcount"></p>
+      <div class="pbtns" id="pbtns"></div>
+    </div>
+  </section>
+  <h2 id="fh" hidden>Friends</h2>
+  <div class="frow" id="flist" style="flex-wrap:wrap"></div>
+</div>
+<script type="module">
+import { auth, onAuthStateChanged, initHeader, say, friendly, validUser, avatarSVG, getPeople, getProfile, getUserByUsername, friendIdsOf, requestsOf, sendRequest, acceptRequest, removeFriend } from "./app.js";
+initHeader();
+const $ = id => document.getElementById(id);
+const uq = (new URLSearchParams(location.search).get("u") || "").trim().toLowerCase().replace(/^@/, "");
+
+function btn(label, fn, cls, off) {
+  const b = document.createElement("button"); b.className = "sm " + (cls || ""); b.textContent = label; b.disabled = !!off;
+  b.onclick = async () => { b.disabled = true; try { await fn(); location.reload(); } catch (e) { say(friendly(e)); b.disabled = false; } };
+  return b;
+}
+function link(label, href) { const a = document.createElement("a"); a.className = "sm"; a.href = href; a.textContent = label; return a; }
+
+onAuthStateChanged(auth, async user => {
+  if (!user) { location.href = "login.html"; return; }
+  try {
+    let p;
+    if (!uq) p = { uid: user.uid, ...(await getProfile(user.uid)) };
+    else if (validUser(uq)) p = await getUserByUsername(uq);
+    if (!p || !p.username) { $("nf").hidden = false; return; }
+
+    const isMe = p.uid === user.uid;
+    $("card").hidden = false;
+    $("pav").innerHTML = avatarSVG(p.avatar);
+    $("pname").textContent = p.displayName || p.username;
+    $("puser").textContent = "@" + p.username;
+    document.title = (p.displayName || p.username) + " - Buildora";
+
+    const ids = await friendIdsOf(p.uid);
+    $("pcount").textContent = ids.length + (ids.length === 1 ? " friend" : " friends");
+
+    const box = $("pbtns");
+    if (isMe) {
+      box.append(link("Edit avatar", "avatar.html"), link("Settings", "settings.html"));
+    } else {
+      const [mine, reqs] = await Promise.all([friendIdsOf(user.uid), requestsOf(user.uid)]);
+      if (mine.includes(p.uid)) box.append(btn("Remove friend", () => removeFriend(user.uid, p.uid)));
+      else if (reqs.outgoing.includes(p.uid)) box.append(btn("Request sent", null, "", true));
+      else if (reqs.incoming.includes(p.uid)) box.append(btn("Accept request", () => acceptRequest(user.uid, p.uid), "pri"));
+      else box.append(btn("Add friend", () => sendRequest(user.uid, p.uid), "pri"));
+    }
+
+    const people = await getPeople(ids);
+    $("fh").hidden = false;
+    $("fh").textContent = "Friends (" + people.length + ")";
+    const list = $("flist");
+    if (!people.length) list.innerHTML = '<p style="color:var(--muted)">No friends yet.</p>';
+    people.forEach(f => {
+      const a = document.createElement("a"); a.className = "fr f"; a.href = "profile.html?u=" + encodeURIComponent(f.username || "");
+      a.innerHTML = '<span class="fav">' + avatarSVG(f.avatar) + '</span><small></small>';
+      a.querySelector("small").textContent = f.displayName || f.username || "Player";
+      list.appendChild(a);
+    });
+  } catch (e) { $("nf").hidden = false; $("nf").textContent = friendly(e); }
+});
+</script>
+</body>
+</html>
